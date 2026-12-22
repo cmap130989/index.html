@@ -1,0 +1,342 @@
+<!DOCTYPE html>
+<html lang="pt-PT">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#1F3A52" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Lista Compras" />
+  <title>Lista de Compras Mensais · Base D1–D4</title>
+  <style>
+    :root { --navy:#1F3A52; --bg:#F2F5F8; --card:#FFFFFF; --text:#0f172a; --muted:#64748b; --ok:#15803d; --buy:#b45309; --border:#cbd5e1; }
+    * { box-sizing:border-box; }
+    body { margin:0; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; background:var(--bg); color:var(--text); padding-bottom:84px; }
+    header { position:sticky; top:0; z-index:20; background:var(--navy); color:#fff; padding:calc(12px + env(safe-area-inset-top)) 14px 12px; }
+    .top { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+    h1 { margin:0; font-size:17px; font-weight:700; }
+    .sub { font-size:12px; opacity:.8; }
+    .btn { border:0; border-radius:10px; padding:8px 12px; font-weight:600; font-size:13px; cursor:pointer; }
+    .btn-light { background:#fff; color:var(--navy); }
+    .btn-navy { background:var(--navy); color:#fff; }
+    .btn-green { background:#15803d; color:#fff; width:100%; padding:12px; }
+    .btn-outline { background:#fff; color:var(--navy); border:1px solid var(--border); }
+    .btn-danger { background:#fff; color:#b91c1c; border:1px solid #fecaca; width:100%; padding:11px; }
+    input[type="search"], input[type="text"], select { width:100%; padding:10px 12px; border-radius:10px; border:1px solid var(--border); font-size:15px; background:#fff; }
+    .search { margin-top:10px; }
+    .cycles { display:grid; grid-template-columns:repeat(4,1fr); gap:6px; margin-top:10px; }
+    .cycle { background:rgba(255,255,255,.12); color:#fff; border:1px solid rgba(255,255,255,.22); border-radius:10px; padding:7px 6px; text-align:left; font-size:12px; }
+    .cycle.active { background:#fff; color:var(--navy); font-weight:700; }
+    .cats { display:flex; gap:6px; overflow-x:auto; margin-top:10px; padding-bottom:2px; }
+    .cat { flex:0 0 auto; background:rgba(255,255,255,.14); color:#fff; border:0; border-radius:999px; padding:6px 12px; font-size:12px; font-weight:600; }
+    .cat.active { background:#fff; color:var(--navy); }
+    main { padding:12px; max-width:760px; margin:0 auto; }
+    .card { background:var(--card); border-radius:14px; padding:14px; margin-bottom:12px; box-shadow:0 1px 3px rgba(0,0,0,.06); }
+    .item { display:flex; flex-direction:column; gap:8px; padding:10px 0; border-bottom:1px solid #e2e8f0; }
+    .item:last-child { border-bottom:0; }
+    .row { display:flex; justify-content:space-between; align-items:center; gap:8px; }
+    .name { font-weight:600; font-size:15px; }
+    .meta { font-size:12px; color:var(--muted); }
+    .states { display:grid; grid-template-columns:repeat(3,1fr); gap:6px; }
+    .st { border:1px solid var(--border); background:#fff; border-radius:8px; padding:6px; font-size:12px; font-weight:600; }
+    .st.comprar.on { background:#fef3c7; border-color:var(--buy); color:var(--buy); }
+    .st.ok.on { background:#dcfce7; border-color:var(--ok); color:var(--ok); }
+    .st.skip.on { background:#e2e8f0; color:#334155; }
+    .grid2 { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:10px; }
+    .add-box { display:grid; grid-template-columns:1fr 120px auto; gap:6px; margin-bottom:10px; }
+    .nav { position:fixed; bottom:0; left:0; right:0; background:#fff; border-top:1px solid #e2e8f0; display:grid; grid-template-columns:repeat(3,1fr); padding:6px 0 calc(6px + env(safe-area-inset-bottom)); z-index:30; }
+    .nav button { background:none; border:0; color:var(--muted); font-size:12px; font-weight:600; padding:4px; }
+    .nav button.active { color:var(--navy); }
+    .msg { font-size:13px; color:var(--ok); margin-top:8px; min-height:18px; }
+    .hidden { display:none; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="top">
+      <div>
+        <h1>Lista de Compras Mensais</h1>
+        <div class="sub">Base D1–D4 · PWA localStorage</div>
+      </div>
+      <button id="onlyBuyBtn" class="btn btn-light" type="button">Só a comprar</button>
+    </div>
+    <div class="search">
+      <input id="q" type="search" placeholder="Pesquisar produto, grupo ou nota..." />
+    </div>
+    <div class="cycles" id="cycles"></div>
+    <div class="cats" id="cats"></div>
+  </header>
+
+  <main>
+    <section id="view-lista">
+      <div class="card">
+        <div class="add-box">
+          <input id="newName" type="text" placeholder="Adicionar item/extra..." />
+          <select id="newCat">
+            <option>COMIDA</option>
+            <option>BEBIDAS</option>
+            <option>MERCEARIA</option>
+            <option>FRUTA</option>
+            <option>EXTRAS</option>
+          </select>
+          <button id="addBtn" class="btn btn-navy" type="button">+</button>
+        </div>
+        <div id="listContainer"></div>
+      </div>
+    </section>
+
+    <section id="view-resumo" class="hidden">
+      <div class="card" id="summaryBox"></div>
+    </section>
+
+    <section id="view-backup" class="hidden">
+      <div class="card">
+        <h2 style="margin:0 0 6px;font-size:16px;">Partilha em família & Backup</h2>
+        <p class="meta" style="margin:0 0 12px;">Guardado automaticamente em localStorage neste dispositivo.</p>
+        <button id="copyWaBtn" class="btn btn-green" type="button">Copiar resumo para WhatsApp</button>
+        <div class="grid2">
+          <button id="exportJsonBtn" class="btn btn-navy" type="button">Exportar JSON</button>
+          <button id="exportCsvBtn" class="btn btn-outline" type="button">Exportar CSV (Excel)</button>
+        </div>
+        <div style="margin-top:14px;">
+          <div style="font-weight:600;font-size:14px;margin-bottom:6px;">Importar JSON da família</div>
+          <input id="jsonFile" type="file" accept=".json,application/json" />
+        </div>
+        <div id="statusMsg" class="msg"></div>
+      </div>
+      <div class="card">
+        <div style="color:#b91c1c;font-weight:700;margin-bottom:8px;">Dados de fábrica</div>
+        <button id="resetBtn" class="btn btn-danger" type="button">Repor dados de fábrica</button>
+      </div>
+    </section>
+  </main>
+
+  <nav class="nav">
+    <button data-tab="lista" class="active" type="button">Lista</button>
+    <button data-tab="resumo" type="button">Resumo</button>
+    <button data-tab="backup" type="button">Backup/Partilha</button>
+  </nav>
+
+  <script>
+    const STORAGE_KEY = "lista_compras_v15_base_v1";
+    const CYCLES = ["D1", "D2", "D3", "D4"];
+    const CATS = ["Todas", "COMIDA", "BEBIDAS", "MERCEARIA", "FRUTA", "EXTRAS"];
+    const DEFAULT_ITEMS = [
+      { id:"1", name:"Arroz agulha", cat:"MERCEARIA", note:"" },
+      { id:"2", name:"Azeite", cat:"MERCEARIA", note:"" },
+      { id:"3", name:"Massa", cat:"MERCEARIA", note:"" },
+      { id:"4", name:"Leite", cat:"BEBIDAS", note:"" },
+      { id:"5", name:"Água", cat:"BEBIDAS", note:"" },
+      { id:"6", name:"Frango", cat:"COMIDA", note:"" },
+      { id:"7", name:"Carne picada", cat:"COMIDA", note:"" },
+      { id:"8", name:"Ovos", cat:"COMIDA", note:"" },
+      { id:"9", name:"Banana", cat:"FRUTA", note:"" },
+      { id:"10", name:"Maçã", cat:"FRUTA", note:"" },
+      { id:"11", name:"Fruta extra 1", cat:"FRUTA", note:"" },
+      { id:"12", name:"Fruta extra 2", cat:"FRUTA", note:"" }
+    ];
+
+    let state = loadState();
+    let activeCycle = state.activeCycle || "D1";
+    let activeCat = "Todas";
+    let onlyBuy = false;
+
+    function defaultState() {
+      return { activeCycle:"D1", items:DEFAULT_ITEMS, marks:{ D1:{}, D2:{}, D3:{}, D4:{} } };
+    }
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return defaultState();
+        const p = JSON.parse(raw);
+        return {
+          activeCycle: CYCLES.includes(p.activeCycle) ? p.activeCycle : "D1",
+          items: Array.isArray(p.items) && p.items.length ? p.items : DEFAULT_ITEMS,
+          marks: Object.assign({ D1:{}, D2:{}, D3:{}, D4:{} }, p.marks || {})
+        };
+      } catch { return defaultState(); }
+    }
+    function saveState() {
+      state.activeCycle = activeCycle;
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    }
+    function setStatus(txt, isErr=false) {
+      const el = document.getElementById("statusMsg");
+      el.style.color = isErr ? "#b91c1c" : "#15803d";
+      el.textContent = txt;
+    }
+
+    function renderCycles() {
+      const el = document.getElementById("cycles");
+      el.innerHTML = "";
+      CYCLES.forEach(c => {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = "cycle" + (c === activeCycle ? " active" : "");
+        const count = Object.values(state.marks[c] || {}).filter(v => v === "comprar").length;
+        b.innerHTML = `<div><strong>${c}</strong> ${c === activeCycle ? "Ativo" : ""}</div><div style="opacity:.85">${count} a comprar</div>`;
+        b.onclick = () => { activeCycle = c; saveState(); renderAll(); };
+        el.appendChild(b);
+      });
+    }
+
+    function renderCats() {
+      const el = document.getElementById("cats");
+      el.innerHTML = "";
+      CATS.forEach(cat => {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = "cat" + (cat === activeCat ? " active" : "");
+        b.textContent = cat;
+        b.onclick = () => { activeCat = cat; renderList(); };
+        el.appendChild(b);
+      });
+    }
+
+    function renderList() {
+      const q = document.getElementById("q").value.trim().toLowerCase();
+      const marks = state.marks[activeCycle] || {};
+      const box = document.getElementById("listContainer");
+      const filtered = state.items.filter(it => {
+        const st = marks[it.id] || "";
+        if (onlyBuy && st !== "comprar") return false;
+        if (activeCat !== "Todas" && it.cat !== activeCat) return false;
+        if (q && !`${it.name} ${it.cat} ${it.note || ""}`.toLowerCase().includes(q)) return false;
+        return true;
+      });
+      if (!filtered.length) {
+        box.innerHTML = `<div class="meta">Sem itens para este filtro em ${activeCycle}.</div>`;
+        return;
+      }
+      box.innerHTML = "";
+      filtered.forEach(it => {
+        const st = marks[it.id] || "";
+        const div = document.createElement("div");
+        div.className = "item";
+        div.innerHTML = `
+          <div class="row">
+            <div>
+              <div class="name">${escapeHtml(it.name)}</div>
+              <div class="meta">${escapeHtml(it.cat)} · ${activeCycle}</div>
+            </div>
+          </div>
+          <div class="states">
+            <button type="button" class="st comprar ${st==="comprar"?"on":""}">Comprar</button>
+            <button type="button" class="st ok ${st==="ok"?"on":""}">OK</button>
+            <button type="button" class="st skip ${st==="skip"?"on":""}">-</button>
+          </div>
+        `;
+        const [bBuy, bOk, bSkip] = div.querySelectorAll("button");
+        const toggle = val => {
+          state.marks[activeCycle][it.id] = marks[it.id] === val ? "" : val;
+          saveState(); renderAll();
+        };
+        bBuy.onclick = () => toggle("comprar");
+        bOk.onclick = () => toggle("ok");
+        bSkip.onclick = () => toggle("skip");
+        box.appendChild(div);
+      });
+    }
+
+    function renderSummary() {
+      const marks = state.marks[activeCycle] || {};
+      const buy = state.items.filter(it => marks[it.id] === "comprar");
+      const ok = state.items.filter(it => marks[it.id] === "ok");
+      document.getElementById("summaryBox").innerHTML = `
+        <h2 style="margin:0 0 8px;font-size:16px;">Resumo ${activeCycle}</h2>
+        <div class="meta" style="margin-bottom:10px;">A comprar: ${buy.length} · OK: ${ok.length} · Total: ${state.items.length}</div>
+        ${buy.length ? "<ul>" + buy.map(i => `<li>${escapeHtml(i.name)} (${escapeHtml(i.cat)})</li>`).join("") + "</ul>" : "<div class='meta'>Nenhum item marcado como Comprar.</div>"}
+      `;
+    }
+
+    function escapeHtml(s) {
+      return String(s).replace(/[&<>"']/g, m => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[m]));
+    }
+
+    function renderAll() { renderCycles(); renderCats(); renderList(); renderSummary(); }
+
+    document.getElementById("q").oninput = renderList;
+    document.getElementById("onlyBuyBtn").onclick = () => {
+      onlyBuy = !onlyBuy;
+      document.getElementById("onlyBuyBtn").style.outline = onlyBuy ? "2px solid #f59e0b" : "none";
+      renderList();
+    };
+    document.getElementById("addBtn").onclick = () => {
+      const name = document.getElementById("newName").value.trim();
+      if (!name) return;
+      const cat = document.getElementById("newCat").value;
+      state.items.unshift({ id:"u_"+Date.now(), name, cat, note:"" });
+      document.getElementById("newName").value = "";
+      saveState(); renderAll();
+    };
+
+    document.querySelectorAll(".nav button").forEach(btn => {
+      btn.onclick = () => {
+        document.querySelectorAll(".nav button").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        const tab = btn.dataset.tab;
+        ["lista","resumo","backup"].forEach(t => {
+          document.getElementById("view-"+t).classList.toggle("hidden", t !== tab);
+        });
+        if (tab === "resumo") renderSummary();
+      };
+    });
+
+    document.getElementById("copyWaBtn").onclick = async () => {
+      const marks = state.marks[activeCycle] || {};
+      const lines = state.items.filter(i => marks[i.id] === "comprar").map(i => `- ${i.name} [${i.cat}]`);
+      const text = `Lista (${activeCycle}):\n` + (lines.length ? lines.join("\n") : "Sem itens a comprar.");
+      try { await navigator.clipboard.writeText(text); setStatus("Resumo copiado para o WhatsApp."); }
+      catch { setStatus("Não foi possível copiar automaticamente.", true); }
+    };
+
+    document.getElementById("exportJsonBtn").onclick = () => {
+      const blob = new Blob([JSON.stringify(state, null, 2)], { type:"application/json" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = `lista-compras-${activeCycle}.json`;
+      a.click();
+      setStatus("JSON exportado.");
+    };
+
+    document.getElementById("exportCsvBtn").onclick = () => {
+      const rows = [["Item","Categoria","D1","D2","D3","D4"]];
+      state.items.forEach(i => rows.push([i.name, i.cat, ...CYCLES.map(c => (state.marks[c]||{})[i.id]||"")]));
+      const csv = rows.map(r => r.map(v => `"${String(v).replace(/"/g,'""')}"`).join(";")).join("\n");
+      const blob = new Blob([csv], { type:"text/csv;charset=utf-8;" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = "lista-compras-v15-base.csv";
+      a.click();
+      setStatus("CSV exportado.");
+    };
+
+    document.getElementById("jsonFile").onchange = async e => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      try {
+        const data = JSON.parse(await file.text());
+        const nextMarks = { D1:{}, D2:{}, D3:{}, D4:{} };
+        CYCLES.forEach(c => {
+          if (data.marks && typeof data.marks[c] === "object") nextMarks[c] = data.marks[c];
+          else if (data[c] && typeof data[c] === "object") nextMarks[c] = data[c];
+        });
+        if (Array.isArray(data.items) && data.items.length) state.items = data.items;
+        state.marks = nextMarks;
+        if (CYCLES.includes(data.activeCycle)) activeCycle = data.activeCycle;
+        saveState(); renderAll();
+        setStatus(`JSON "${file.name}" importado.`);
+      } catch { setStatus("Ficheiro JSON inválido.", true); }
+    };
+
+    document.getElementById("resetBtn").onclick = () => {
+      state = defaultState();
+      activeCycle = "D1";
+      saveState(); renderAll();
+      setStatus("Reposto para os dados base.");
+    };
+
+    renderAll();
+  </script>
+</body>
+</html>
